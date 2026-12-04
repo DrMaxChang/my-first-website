@@ -4,58 +4,79 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>我的租屋聚合器</title>
-    <!-- 引入 Tailwind CSS (這是一個魔法工具，讓我們只要寫 class 就能把網頁變漂亮) -->
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-gray-100 p-4 md:p-8 font-sans">
 
-    <!-- 網頁的主要內容區塊 -->
     <div class="max-w-4xl mx-auto">
-        
-        <!-- 標題 -->
-        <h1 class="text-3xl font-bold text-gray-800 mb-2">🏠 全台房屋聚合器 (測試版)</h1>
-        <p class="text-gray-500 mb-8">自動彙整各大房屋網最新物件</p>
+        <h1 class="text-3xl font-bold text-gray-800 mb-2">🏠 全台房屋聚合器 (進階版)</h1>
+        <p class="text-gray-500 mb-6">自動彙整各大房屋網最新物件</p>
 
-        <!-- 這裡是一個空箱子，等一下 JavaScript 會把房屋卡片塞進這裡面 -->
+        <!-- 【升級 B：搜尋框】 -->
+        <div class="mb-8 relative">
+            <input type="text" id="search-input" placeholder="輸入關鍵字搜尋 (例如: 台北、大安、電梯)..." 
+                   class="w-full p-4 pl-4 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-lg">
+        </div>
+
         <div id="house-list" class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <p class="text-gray-500">資料載入中...</p>
         </div>
-
     </div>
 
-    <!-- 這裡開始是 JavaScript (負責動作的程式碼) -->
     <script>
+        let allHouses = []; // 準備一個大箱子，用來記住所有抓到的房屋
+
+        // 負責把資料畫成卡片的函數 (因為搜尋時要一直重新畫，所以包裝成函數)
+        function renderHouses(housesToRender) {
+            const houseList = document.getElementById('house-list');
+            houseList.innerHTML = ''; 
+
+            if (housesToRender.length === 0) {
+                houseList.innerHTML = '<p class="text-gray-500 col-span-2 text-center py-8 text-lg">找不到符合的房屋 😢</p>';
+                return;
+            }
+
+            housesToRender.forEach(house => {
+                const card = `
+                    <div class="bg-white rounded-lg shadow-md p-5 border border-gray-200 hover:shadow-lg transition-shadow">
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="px-2 py-1 bg-blue-100 text-blue-800 text-xs font-bold rounded">${house.source}</span>
+                            <span class="text-xl font-bold text-red-500">${house.price}</span>
+                        </div>
+                        <h3 class="text-lg font-bold text-gray-800 mb-2">${house.title}</h3>
+                        <p class="text-gray-600 text-sm mb-4">📍 ${house.location}</p>
+                        <a href="${house.url}" target="_blank" class="block w-full text-center py-2 bg-gray-50 hover:bg-gray-100 text-gray-700 font-medium rounded border transition-colors">
+                            前往查看
+                        </a>
+                    </div>
+                `;
+                houseList.innerHTML += card; 
+            });
+        }
+
         // 1. 去抓取 houses.json 的資料
         fetch('houses.json')
-            .then(response => response.json()) // 把抓到的東西轉換成 JSON 格式
+            .then(response => response.json())
             .then(houses => {
-                // 2. 找到我們剛剛準備好的空箱子
-                const houseList = document.getElementById('house-list');
-                houseList.innerHTML = ''; // 清空原本寫的「資料載入中...」
-
-                // 3. 把每一筆房屋資料，組裝成 HTML 卡片
-                houses.forEach(house => {
-                    const card = `
-                        <div class="bg-white rounded-lg shadow-md p-5 border border-gray-200 hover:shadow-lg transition-shadow">
-                            <div class="flex justify-between items-start mb-2">
-                                <span class="px-2 py-1 bg-blue-100 text-blue-800 text-xs font-bold rounded">${house.source}</span>
-                                <span class="text-xl font-bold text-red-500">$${house.price.toLocaleString()}</span>
-                            </div>
-                            <h3 class="text-lg font-bold text-gray-800 mb-2">${house.title}</h3>
-                            <p class="text-gray-600 text-sm mb-4">📍 ${house.location}</p>
-                            <a href="${house.url}" target="_blank" class="block w-full text-center py-2 bg-gray-50 hover:bg-gray-100 text-gray-700 font-medium rounded border transition-colors">
-                                前往查看
-                            </a>
-                        </div>
-                    `;
-                    // 4. 把組裝好的卡片放進箱子裡
-                    houseList.innerHTML += card; 
-                });
+                allHouses = houses; // 把資料存進大箱子
+                renderHouses(allHouses); // 第一次載入，顯示全部房屋
             })
             .catch(error => {
-                // 如果發生錯誤（例如找不到檔案），就顯示這段文字
                 document.getElementById('house-list').innerHTML = '<p class="text-red-500">讀取資料失敗 😢</p>';
             });
+
+        // 2. 【升級 B：監聽搜尋框的打字動作】
+        document.getElementById('search-input').addEventListener('input', function(e) {
+            const keyword = e.target.value.toLowerCase(); // 取得你打的字
+            
+            // 過濾資料：只要標題或地點包含關鍵字，就留下來
+            const filteredHouses = allHouses.filter(house => {
+                return house.title.toLowerCase().includes(keyword) || 
+                       house.location.toLowerCase().includes(keyword);
+            });
+            
+            renderHouses(filteredHouses); // 重新畫出過濾後的卡片
+        });
     </script>
 </body>
 </html>
