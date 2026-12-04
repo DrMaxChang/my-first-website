@@ -319,45 +319,37 @@ jobs:
                       """)
                       record["detail_price_dom_evidence"] = dom_prices
 
-                      values = sorted(set(hit["value"] for hit in detail_hits))
-                      if len(values) == 1:
-                          record["detail_price"] = values[0]
-                          record["detail_price_selection"] = (
-                              "主資訊區只有一種明確萬元金額"
-                          )
-                      elif len(values) > 1:
-                          # 僅當其他金額均有刪除線、且剩下一個未刪除金額，
-                          # 才把剩下的金額視為目前刊登價候選。
-                          states = {value: set() for value in values}
-                          for evidence in dom_prices:
-                              hits = amounts(evidence["text"])
-                              if len(hits) == 1:
-                                  value = hits[0]["value"]
-                                  if value in states:
-                                      states[value].add(evidence["struck"])
+                                              current_prices = [
+                            item for item in dom_prices
+                            if "buy-content-title-total-price"
+                            in item["class_name"].split()
+                        ]
+                        record["detail_current_price_evidence"] = current_prices
 
-                          active = [
-                              value for value, flags in states.items()
-                              if flags == {False}
-                          ]
-                          old = [
-                              value for value, flags in states.items()
-                              if flags == {True}
-                          ]
-                          if len(active) == 1 and len(old) == len(values) - 1:
-                              record["detail_price"] = active[0]
-                              record["detail_price_selection"] = (
-                                  "依刪除線證據排除其他金額；仍需人工核對"
-                              )
-                          else:
-                              record["notes"].append(
-                                  "詳情頁有多個價格，刪除線證據不足或衝突；不猜现價"
-                              )
-                      elif excerpt:
-                          record["notes"].append(
-                              "主資訊區沒有可可靠辨識的價格行"
-                          )
-
+                        if len(current_prices) == 1:
+                            current = current_prices[0]
+                            hits = amounts(current["text"])
+                            if len(hits) == 1 and not current["struck"]:
+                                record["detail_price"] = hits[0]["value"]
+                                record["detail_price_selection"] = (
+                                    "唯一可見目前總價元素，格式正確且無刪除線"
+                                )
+                                record["notes"] = [
+                                    note for note in record["notes"]
+                                    if note != "無法唯一定位含編號、地址及價格的主資訊區"
+                                ]
+                                record["detail_header_note"] = (
+                                    "主資訊區文字僅供參考；價格採DOM元素解析"
+                                )
+                            else:
+                                record["notes"].append(
+                                    "目前總價元素格式異常或帶刪除線，不猜價格"
+                                )
+                        else:
+                            record["notes"].append(
+                                "可見目前總價元素不是唯一一個，不猜價格"
+                            )
+                            
                       card_price = record["card_price"]
                       detail_price = record["detail_price"]
                       if card_price is not None and detail_price is not None:
