@@ -1,50 +1,63 @@
 import json
 import requests
 from bs4 import BeautifulSoup
+import time # 引入時間模組，用來暫停
 
-print("開始執行爬蟲...")
+print("開始執行進階爬蟲...")
 
-# 1. 設定目標網址 (PTT 租屋版)
-url = "https://www.ptt.cc/bbs/Rent_apart/index.html"
-
-# 偽裝成一般瀏覽器，避免被網站拒絕
 headers = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"
 }
 
-# 2. 發送請求，抓取網頁原始碼
-response = requests.get(url, headers=headers)
-soup = BeautifulSoup(response.text, "html.parser")
-
 houses = []
-# 3. 在網頁原始碼中，找出所有代表文章的區塊 (class="r-ent")
-articles = soup.find_all("div", class_="r-ent")
+url = "https://www.ptt.cc/bbs/Rent_apart/index.html"
+pages_to_scrape = 3 # 設定要抓取幾頁
 
-for article in articles:
-    # 找出文章的標題和連結
-    title_element = article.find("div", class_="title").find("a")
+for i in range(pages_to_scrape):
+    print(f"正在抓取第 {i+1} 頁...")
+    response = requests.get(url, headers=headers)
+    soup = BeautifulSoup(response.text, "html.parser")
     
-    if title_element:
-        title = title_element.text.strip()
+    articles = soup.find_all("div", class_="r-ent")
+    
+    for article in articles:
+        title_element = article.find("div", class_="title").find("a")
         
-        # 排除掉版主發的公告文
-        if "公告" in title:
-            continue
+        if title_element:
+            title = title_element.text.strip()
             
-        link = "https://www.ptt.cc" + title_element["href"]
-        
-        # 把抓到的資料整理成我們要的格式
-        houses.append({
-            "id": len(houses) + 1,
-            "title": title,
-            "price": "詳見內文", # PTT 列表通常不寫價格，所以提示去內文看
-            "location": "台灣", 
-            "source": "PTT租屋版",
-            "url": link
-        })
+            if "公告" in title:
+                continue
+                
+            link = "https://www.ptt.cc" + title_element["href"]
+            
+            # 【升級 A：資料清洗】從標題提取地點
+            location = "台灣" # 預設值
+            if title.startswith("[") and "]" in title:
+                # 把 [無/台北/大安] 切割，拿出 台北/大安
+                tag_text = title.split("]")[0].replace("[", "") # 變成 "無/台北/大安"
+                parts = tag_text.split("/")
+                if len(parts) >= 2:
+                    location = "/".join(parts[1:]) # 把後面的部分組合起來
+            
+            houses.append({
+                "id": len(houses) + 1,
+                "title": title,
+                "price": "詳見內文",
+                "location": location, # 放入清洗後的地點
+                "source": "PTT租屋版",
+                "url": link
+            })
+            
+    # 【升級 C：自動翻頁】找出「上頁」的按鈕連結
+    paging_div = soup.find("div", class_="btn-group btn-group-paging")
+    prev_page_link = paging_div.find_all("a")[1]["href"]
+    url = "https://www.ptt.cc" + prev_page_link # 把網址換成上一頁的網址
+    
+    # 禮貌性暫停 1 秒，保護 PTT 伺服器
+    time.sleep(1)
 
-# 4. 將抓到的真實資料寫入 houses.json 檔案
 with open('houses.json', 'w', encoding='utf-8') as f:
     json.dump(houses, f, ensure_ascii=False, indent=2)
 
-print(f"爬蟲執行完畢！成功抓取 {len(houses)} 筆真實租屋資料！")
+print(f"爬蟲執行完畢！共抓取 {len(houses)} 筆資料！")
