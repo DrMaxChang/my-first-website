@@ -22,7 +22,7 @@ jobs:
           python -m pip install requests playwright
           python -m playwright install --with-deps chromium
 
-      - name: 3. 卡片與5筆詳情頁對照
+      - name: 3. 卡片與5筆詳情頁DOM價格對照
         run: |
           python -u - <<'PY'
           import json
@@ -40,14 +40,18 @@ jobs:
           ORIGIN = "https://www.sinyi.com.tw"
           LIST_URL = ORIGIN + "/buy/list/Taipei-city"
           IDS = ["4130HV", "2248SG", "2556QG", "3853ZN", "6450NT"]
+          CURRENT_SELECTOR = ".buy-content-title-total-price"
           PRICE_RE = re.compile(
               r"^((?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)"
               r"(?:\.[0-9]+)?)\s*萬(?:元)?$"
           )
           CHALLENGES = [
-              "驗證您是人類", "驗證你是人類",
-              "verify you are human", "access denied",
-              "存取遭拒", "存取被拒"
+              "驗證您是人類",
+              "驗證你是人類",
+              "verify you are human",
+              "access denied",
+              "存取遭拒",
+              "存取被拒"
           ]
 
           def now():
@@ -60,41 +64,23 @@ jobs:
           def is_challenge(text):
               return any(word in text.lower() for word in CHALLENGES)
 
-          def amounts(text):
+          def parse_amount(text):
+              match = PRICE_RE.fullmatch(text.strip())
+              if not match:
+                  return None
+              value = float(match.group(1).replace(",", ""))
+              return value if value > 0 else None
+
+          def card_amounts(text):
               hits = []
               for line in text.splitlines():
-                  line = line.strip()
-                  match = PRICE_RE.fullmatch(line)
-                  if match:
-                      value = float(match.group(1).replace(",", ""))
-                      if value > 0:
-                          hits.append({"value": value, "text": line})
+                  value = parse_amount(line)
+                  if value is not None:
+                      hits.append({
+                          "value": value,
+                          "text": line.strip()
+                      })
               return hits
-
-          def detail_excerpt(body, house_id):
-              # 找到「物件編號後、緊接地址」的主資訊區。
-              # 如果頁面結構不符合，就不猜區域。
-              pattern = re.compile(
-                  r"[（(]\s*" + re.escape(house_id)
-                  + r"\s*[)）]\s*地址\s*[台臺]北市"
-              )
-              sections = []
-              for match in pattern.finditer(body):
-                  tail = body[match.end():match.end() + 3000]
-                  boundary = re.search(
-                      r"Previous|Next|建坪|圖片|格局圖|基本資料", tail
-                  )
-                  if boundary:
-                      section = body[
-                          match.start():match.end() + boundary.start()
-                      ]
-                      if amounts(section):
-                          sections.append(section.strip())
-
-              unique = list(dict.fromkeys(sections))
-              if len(unique) == 1:
-                  return unique[0], None
-              return None, "無法唯一定位含編號、地址及價格的主資訊區"
 
           print("=== A. 檢查 robots.txt ===")
           response = requests.get(
@@ -104,14 +90,21 @@ jobs:
               headers={"User-Agent": "HousingLearningTest/1.0"}
           )
           print("robots.txt HTTP 狀態：", response.status_code)
-          if response.status_code != 200 or "<html" in response.text.lower():
-              stop("無法確認爬蟲規則，不重試。")
+
+          if response.status_code != 200:
+              stop("無法正常讀取規則，不重試或繞過。")
+          if "<html" in response.text.lower():
+              stop("回應看起來是HTML，無法確認規則。")
 
           rules = RobotFileParser()
           rules.parse(response.text.splitlines())
+
           if not rules.can_fetch("*", LIST_URL):
-              stop("搜尋頁不符合爬蟲規則。")
-          print("這是路徑檢查，不是資料轉載授權。")
+              stop("規則不允許讀取搜尋頁。")
+
+          interval = max(3, rules.crawl_delay("*") or 0)
+          print("詳情頁讀取間隔秒數：", interval)
+          print("路徑檢查通過不代表取得資料轉載授權。")
 
           with sync_playwright() as p:
               browser = p.chromium.launch(headless=True)
@@ -126,7 +119,10 @@ jobs:
                   request = route.request
                   parsed = urlparse(request.url)
 
-                  if request.is_navigation_request() and request.frame == page.main_frame:
+                  if (
+                      request.is_navigation_request()
+                      and request.frame == page.main_frame
+                  ):
                       if request.redirected_from is not None:
                           blocked.append("主頁轉址")
                           route.abort()
@@ -145,6 +141,7 @@ jobs:
                   if request.resource_type in {"image", "media", "font"}:
                       route.abort()
                       return
+
                   route.continue_()
 
               page.route("**/*", filter_request)
@@ -152,6 +149,7 @@ jobs:
               def open_page(url):
                   if not rules.can_fetch("*", url):
                       stop("規則不允許目標頁：" + url)
+
                   try:
                       result = page.goto(
                           url,
@@ -159,7 +157,7 @@ jobs:
                           timeout=45000
                       )
                   except PWTimeout:
-                      stop("頁面載入逾時，不重試：" + url)
+                      stop("載入逾時，不自動重試：" + url)
 
                   if result is None or result.status != 200:
                       status = result.status if result else "無回應"
@@ -171,26 +169,30 @@ jobs:
 
               print("\n=== B. 保存搜尋卡片 ===")
               open_page(LIST_URL)
-              selector = 'a[href*="/buy/house/"]'
+              card_selector = 'a[href*="/buy/house/"]'
 
               try:
                   page.wait_for_function(
-                      """selector => [...document.querySelectorAll(selector)]
-                          .filter(el => el.getClientRects().length > 0 &&
-                              /[台臺]北市/.test(el.innerText || "") &&
-                              /[0-9].*萬/.test(el.innerText || ""))
-                          .length >= 5""",
-                      arg=selector,
+                      """selector => {
+                          const cards = [...document.querySelectorAll(selector)];
+                          return cards.filter(el => {
+                              const text = el.innerText || "";
+                              return el.getClientRects().length > 0 &&
+                                  /[台臺]北市/.test(text) &&
+                                  /[0-9].*萬/.test(text);
+                          }).length >= 5;
+                      }""",
+                      arg=card_selector,
                       timeout=20000
                   )
               except PWTimeout:
-                  print("未等到5張完整卡片，使用目前已載入內容。")
+                  print("未等到5張完整卡片，檢查目前已載入內容。")
 
               body = page.locator("body").inner_text(timeout=15000)
               if is_challenge(body):
                   stop("搜尋頁出現疑似驗證內容。")
 
-              anchors = page.locator(selector).evaluate_all("""
+              anchors = page.locator(card_selector).evaluate_all("""
                   elements => elements
                       .filter(el => el.getClientRects().length > 0)
                       .map(el => ({
@@ -198,29 +200,38 @@ jobs:
                           text: (el.innerText || "").trim()
                       }))
               """)
+
               card_time = now()
               cards = {}
+
               for item in anchors:
                   link = urljoin(LIST_URL, item["href"] or "")
                   parsed = urlparse(link)
+
                   if (
                       parsed.scheme != "https"
                       or parsed.hostname != "www.sinyi.com.tw"
                       or not parsed.path.startswith("/buy/house/")
                   ):
                       continue
+
                   house_id = parsed.path.rstrip("/").split("/")[-1]
                   if house_id not in IDS:
                       continue
+
                   old = cards.get(house_id)
                   if old is None or len(item["text"]) > len(old["text"]):
-                      cards[house_id] = {"url": link, "text": item["text"]}
+                      cards[house_id] = {
+                          "url": link,
+                          "text": item["text"]
+                      }
 
               print("指定物件在搜尋頁找到的筆數：", len(cards))
-              print("卡片擷取時間 UTC：", card_time)
+              print("卡片擷取時間UTC：", card_time)
 
               results = []
               print("\n=== C. 卡片與詳情頁對照 ===")
+
               for index, house_id in enumerate(IDS, 1):
                   record = {
                       "house_id": house_id,
@@ -228,10 +239,12 @@ jobs:
                       "card_observed_at": card_time,
                       "card_price": None,
                       "detail_price": None,
-                      "comparison": "待確認",
+                      "comparison": "證據不足，待確認",
                       "notes": []
                   }
+
                   card = cards.get(house_id)
+
                   if card is None:
                       record["notes"].append(
                           "目前搜尋頁未找到此物件；未讀取其詳情頁"
@@ -239,8 +252,9 @@ jobs:
                   else:
                       record["url"] = card["url"]
                       record["raw_card_text"] = card["text"]
-                      card_hits = amounts(card["text"])
+                      card_hits = card_amounts(card["text"])
                       record["card_price_candidates"] = card_hits
+
                       if len(card_hits) == 1:
                           record["card_price"] = card_hits[0]["value"]
                       else:
@@ -248,24 +262,34 @@ jobs:
                               "卡片不是唯一明確價格行，不猜目前價格"
                           )
 
-                      # 依序讀取，每筆詳情頁前間隔3秒。
-                      time.sleep(3)
+                      time.sleep(interval)
                       open_page(card["url"])
 
-                      # 等待詳情頁出現指定編號及萬元金額。
                       try:
                           page.wait_for_function(
-                              """id => {
-                                  const text = document.body.innerText || "";
-                                  return text.includes(id) &&
-                                      /[0-9][0-9,.]*\\s*萬/.test(text);
+                              """args => {
+                                  const body = document.body.innerText || "";
+                                  const idPattern = new RegExp(
+                                      "[（(]\\\\s*" + args.id + "\\\\s*[)）]"
+                                  );
+                                  const prices = [
+                                      ...document.querySelectorAll(args.selector)
+                                  ];
+                                  return idPattern.test(body) &&
+                                      prices.some(el =>
+                                          el.getClientRects().length > 0 &&
+                                          /[0-9].*萬/.test(el.innerText || "")
+                                      );
                               }""",
-                              arg=house_id,
+                              arg={
+                                  "id": house_id,
+                                  "selector": CURRENT_SELECTOR
+                              },
                               timeout=15000
                           )
                       except PWTimeout:
                           record["notes"].append(
-                              "未等到詳情頁的編號與價格內容"
+                              "未等到指定編號及可見目前總價元素"
                           )
 
                       body = page.locator("body").inner_text(timeout=15000)
@@ -274,114 +298,131 @@ jobs:
 
                       record["detail_observed_at"] = now()
                       record["detail_page_title"] = page.title()
-                      excerpt, error = detail_excerpt(body, house_id)
-                      record["detail_header_text"] = excerpt
-                      detail_hits = amounts(excerpt) if excerpt else []
-                      record["detail_price_candidates"] = detail_hits
 
-                      if error:
-                          record["notes"].append(error)
-                          record["detail_body_preview"] = body[:3500]
+                      expected_path = "/buy/house/" + house_id
+                      actual_path = urlparse(page.url).path.rstrip("/")
+                      id_pattern = (
+                          r"[（(]\s*" + re.escape(house_id) + r"\s*[)）]"
+                      )
+                      identity_ok = (
+                          actual_path == expected_path
+                          and re.search(id_pattern, body) is not None
+                      )
+                      record["detail_identity_check"] = identity_ok
 
-                      # 收集可見價格元素及刪除線證據。
-                      # 只作DOM輔助證據，不以金額大小或出現順序選現價。
-                      dom_prices = page.evaluate("""
-                          () => {
-                              const price = /^(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\\.[0-9]+)?\\s*萬(?:元)?$/;
-                              const out = [];
-                              for (const el of document.querySelectorAll("body *")) {
-                                  if (!el.getClientRects().length) continue;
-                                  const text = (el.innerText || "").trim();
-                                  if (!price.test(text)) continue;
-                                  const childHasPrice = [...el.children].some(
-                                      child => child.getClientRects().length &&
-                                          price.test((child.innerText || "").trim())
-                                  );
-                                  if (childHasPrice) continue;
+                      evidence = page.evaluate("""
+                          selector => {
+                              function visible(el) {
+                                  const style = getComputedStyle(el);
+                                  return el.getClientRects().length > 0 &&
+                                      style.visibility !== "hidden" &&
+                                      style.visibility !== "collapse" &&
+                                      style.opacity !== "0";
+                              }
+
+                              function describe(el) {
                                   let struck = false;
-                                  for (let node = el; node; node = node.parentElement) {
-                                      if (["S", "DEL", "STRIKE"].includes(node.tagName) ||
-                                          getComputedStyle(node).textDecorationLine.includes("line-through")) {
+                                  for (
+                                      let node = el;
+                                      node;
+                                      node = node.parentElement
+                                  ) {
+                                      const style = getComputedStyle(node);
+                                      if (
+                                          ["S", "DEL", "STRIKE"].includes(node.tagName) ||
+                                          style.textDecorationLine.includes("line-through")
+                                      ) {
                                           struck = true;
                                           break;
                                       }
                                   }
-                                  out.push({
-                                      text,
+
+                                  return {
+                                      text: (el.innerText || "").trim(),
                                       struck,
                                       tag: el.tagName,
                                       class_name: String(el.className || "")
-                                  });
-                                  if (out.length >= 50) break;
+                                  };
                               }
-                              return out;
+
+                              return {
+                                  current: [
+                                      ...document.querySelectorAll(selector)
+                                  ].filter(visible).map(describe),
+                                  previous: [
+                                      ...document.querySelectorAll(
+                                          '[class*="buy-content-title-price-first"]'
+                                      )
+                                  ].filter(visible).map(describe)
+                              };
                           }
-                      """)
-                      record["detail_price_dom_evidence"] = dom_prices
+                      """, CURRENT_SELECTOR)
 
-                                              current_prices = [
-                            item for item in dom_prices
-                            if "buy-content-title-total-price"
-                            in item["class_name"].split()
-                        ]
-                        record["detail_current_price_evidence"] = current_prices
+                      current_prices = evidence["current"]
+                      record["detail_current_price_evidence"] = current_prices
+                      record["detail_previous_price_evidence"] = evidence["previous"]
 
-                        if len(current_prices) == 1:
-                            current = current_prices[0]
-                            hits = amounts(current["text"])
-                            if len(hits) == 1 and not current["struck"]:
-                                record["detail_price"] = hits[0]["value"]
-                                record["detail_price_selection"] = (
-                                    "唯一可見目前總價元素，格式正確且無刪除線"
-                                )
-                                record["notes"] = [
-                                    note for note in record["notes"]
-                                    if note != "無法唯一定位含編號、地址及價格的主資訊區"
-                                ]
-                                record["detail_header_note"] = (
-                                    "主資訊區文字僅供參考；價格採DOM元素解析"
-                                )
-                            else:
-                                record["notes"].append(
-                                    "目前總價元素格式異常或帶刪除線，不猜價格"
-                                )
-                        else:
-                            record["notes"].append(
-                                "可見目前總價元素不是唯一一個，不猜價格"
-                            )
-                            
+                      if not identity_ok:
+                          record["notes"].append(
+                              "詳情頁網址或物件編號不符合目標，不採用價格"
+                          )
+                      elif len(current_prices) != 1:
+                          record["notes"].append(
+                              "可見目前總價元素不是唯一一個，不猜價格"
+                          )
+                      else:
+                          current = current_prices[0]
+                          value = parse_amount(current["text"])
+
+                          if value is None or current["struck"]:
+                              record["notes"].append(
+                                  "目前總價格式異常或帶刪除線，不猜價格"
+                              )
+                          else:
+                              record["detail_price"] = value
+                              record["detail_price_selection"] = (
+                                  "目標編號符合；唯一可見目前總價元素，"
+                                  "格式正確且無刪除線"
+                              )
+
                       card_price = record["card_price"]
                       detail_price = record["detail_price"]
+
                       if card_price is not None and detail_price is not None:
                           if card_price == detail_price:
-                              record["comparison"] = "兩頁顯示價格一致，仍待人工核對"
+                              record["comparison"] = (
+                                  "兩頁顯示價格一致，仍待人工核對"
+                              )
                           else:
-                              record["comparison"] = "兩頁價格不同，待確認"
-                      else:
-                          record["comparison"] = "證據不足，待確認"
+                              record["comparison"] = (
+                                  "兩頁價格不同，待確認"
+                              )
 
                   results.append(record)
                   print(f"\n--- 第 {index} 筆 ---")
                   print(json.dumps(record, ensure_ascii=False, indent=2))
 
+              consistent = sum(
+                  item["comparison"] == "兩頁顯示價格一致，仍待人工核對"
+                  for item in results
+              )
+              different = sum(
+                  item["comparison"] == "兩頁價格不同，待確認"
+                  for item in results
+              )
+
               print("\n=== D. 對照摘要 ===")
               print("指定物件數：", len(IDS))
-              print("兩頁價格一致筆數：", sum(
-                  r["comparison"] == "兩頁顯示價格一致，仍待人工核對"
-                  for r in results
-              ))
-              print("兩頁價格不同筆數：", sum(
-                  r["comparison"] == "兩頁價格不同，待確認"
-                  for r in results
-              ))
-              print("其他待確認筆數：", sum(
-                  r["comparison"] in {"待確認", "證據不足，待確認"}
-                  for r in results
-              ))
+              print("兩頁價格一致筆數：", consistent)
+              print("兩頁價格不同筆數：", different)
+              print("其他待確認筆數：", len(results) - consistent - different)
               print("因規則或轉址阻擋的請求數：", len(blocked))
-              print("同一次瀏覽器執行，但各頁並非同一瞬間取得。")
-              print("未以最低價、最高價或第一個金額判定目前價格。")
-              print("未翻頁、未登入、未寫入 houses.json 或其他資料檔。")
+              print("同一次瀏覽器執行，各頁並非同一瞬間取得。")
+              print("目前價格採DOM總價元素，不依最低價或出現順序判斷。")
+              print("刪除線價格只保留為證據，不當成目前總價。")
+              print("未翻頁、未登入、未寫入任何資料檔。")
+              print("未修改 houses.json、scraper.py 或 index.html。")
+
               context.close()
               browser.close()
           PY
