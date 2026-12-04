@@ -3,7 +3,7 @@
     "id": 1,
     "title": "[無/台北/大安] 4房2廳2衛 青田街",
     "price": "詳見內文",
-    "location": "台灣",
+    "location": "台北/大安",
     "source": "PTT租屋版",
     "url": "https://www.ptt.cc/bbs/Rent_apart/M.1796030260.A.AFC.html"
   },
@@ -11,7 +11,7 @@
     "id": 2,
     "title": "[無/台中/北屯] 2房2廳1衛1廚 近崇德國中 含車位",
     "price": "詳見內文",
-    "location": "台灣",
+    "location": "台中/北屯",
     "source": "PTT租屋版",
     "url": "https://www.ptt.cc/bbs/Rent_apart/M.1796049526.A.375.html"
   },
@@ -19,7 +19,7 @@
     "id": 3,
     "title": "[徵/台南/多區]",
     "price": "詳見內文",
-    "location": "台灣",
+    "location": "台南/多區",
     "source": "PTT租屋版",
     "url": "https://www.ptt.cc/bbs/Rent_apart/M.1796063559.A.516.html"
   },
@@ -27,7 +27,7 @@
     "id": 4,
     "title": "[無//] 3房2廳1衛，近漢口商圈",
     "price": "詳見內文",
-    "location": "台灣",
+    "location": "/",
     "source": "PTT租屋版",
     "url": "https://www.ptt.cc/bbs/Rent_apart/M.1796084714.A.DA6.html"
   },
@@ -35,7 +35,7 @@
     "id": 5,
     "title": "[無/新竹/東區] 3房2廳2衛 關新路19巷（芬蘭）",
     "price": "詳見內文",
-    "location": "台灣",
+    "location": "新竹/東區",
     "source": "PTT租屋版",
     "url": "https://www.ptt.cc/bbs/Rent_apart/M.1796189860.A.14B.html"
   },
@@ -43,7 +43,7 @@
     "id": 6,
     "title": "[無/台北/北投] 3房2廳2衛 近明德捷運站",
     "price": "詳見內文",
-    "location": "台灣",
+    "location": "台北/北投",
     "source": "PTT租屋版",
     "url": "https://www.ptt.cc/bbs/Rent_apart/M.1796217501.A.9BA.html"
   },
@@ -51,7 +51,7 @@
     "id": 7,
     "title": "[無/新北/中和] 2房2廳1衛 南勢角南方之星",
     "price": "詳見內文",
-    "location": "台灣",
+    "location": "新北/中和",
     "source": "PTT租屋版",
     "url": "https://www.ptt.cc/bbs/Rent_apart/M.1796345859.A.7B7.html"
   },
@@ -62,5 +62,325 @@
     "location": "台灣",
     "source": "PTT租屋版",
     "url": "https://www.ptt.cc/bbs/Rent_apart/M.1281417453.A.130.html"
+  },
+  {
+    "id": 9,
+    "title": "[徵/台北/多區] 整層至少2房2衛1廚",
+    "price": "詳見內文",
+    "location": "台北/多區",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795190687.A.69C.html"
+  },
+  {
+    "id": 10,
+    "title": "[無/高雄/新興] 1+夾層，大面寬店面，近美麗島捷運站",
+    "price": "詳見內文",
+    "location": "高雄/新興",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795237596.A.AF7.html"
+  },
+  {
+    "id": 11,
+    "title": "[無/台北/中正] 1房1衛電梯已出租",
+    "price": "詳見內文",
+    "location": "台北/中正",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795246776.A.AEE.html"
+  },
+  {
+    "id": 12,
+    "title": "[無/高雄/鹽埕］高雄愛河平面車位出租",
+    "price": "詳見內文",
+    "location": "台灣",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795275384.A.20A.html"
+  },
+  {
+    "id": 13,
+    "title": "[徵/台中/多區] 2～3房1廳，需有停車位",
+    "price": "詳見內文",
+    "location": "台中/多區",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795290227.A.15E.html"
+  },
+  {
+    "id": 14,
+    "title": "[徵/高雄/岡山] 兩房兩廳",
+    "price": "詳見內文",
+    "location": "高雄/岡山",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795339348.A.F2D.html"
+  },
+  {
+    "id": 15,
+    "title": "[無/台北/大安] 師大路59巷一樓店面",
+    "price": "詳見內文",
+    "location": "台北/大安",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795421517.A.036.html"
+  },
+  {
+    "id": 16,
+    "title": "[無/新竹/竹北] 2房2廳1衛1廚1陽台樓中樓 近高鐵",
+    "price": "詳見內文",
+    "location": "新竹/竹北",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795442822.A.AEE.html"
+  },
+  {
+    "id": 17,
+    "title": "［無/竹北/台元］2房1廳1衛 近竹北火車站",
+    "price": "詳見內文",
+    "location": "台灣",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795453546.A.6A9.html"
+  },
+  {
+    "id": 18,
+    "title": "[徵/台北/內湖] 狗兒友善2房或1房皆可",
+    "price": "詳見內文",
+    "location": "台北/內湖",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795494033.A.E21.html"
+  },
+  {
+    "id": 19,
+    "title": "[無/高雄/左營］明華一路 富國商圈",
+    "price": "詳見內文",
+    "location": "台灣",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795495719.A.D52.html"
+  },
+  {
+    "id": 20,
+    "title": "[無/桃園/A7]全新三房兩廳一衛附車位近A7站華亞",
+    "price": "詳見內文",
+    "location": "桃園/A7",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795500645.A.A91.html"
+  },
+  {
+    "id": 21,
+    "title": "[徵//] 徵 求租 新北市新莊區中平路附近社區大",
+    "price": "詳見內文",
+    "location": "/",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795614310.A.060.html"
+  },
+  {
+    "id": 22,
+    "title": "[無/台北/大同] 3房2廳2衛1廚",
+    "price": "詳見內文",
+    "location": "台北/大同",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795673215.A.1DC.html"
+  },
+  {
+    "id": 23,
+    "title": "[無/台中/北區] 3房 / 2廳 / 1衛 / 1廚 / 2陽台",
+    "price": "詳見內文",
+    "location": "台中/北區",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795704379.A.C56.html"
+  },
+  {
+    "id": 24,
+    "title": "[徵/苗栗/竹南頭份] 3房或2房2衛",
+    "price": "詳見內文",
+    "location": "苗栗/竹南頭份",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795769775.A.B3E.html"
+  },
+  {
+    "id": 25,
+    "title": "[無/台北/大安] 3房2廳1.5衛 近永康公園",
+    "price": "詳見內文",
+    "location": "台北/大安",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795770336.A.76C.html"
+  },
+  {
+    "id": 26,
+    "title": "[無/台北/大安] 泰順街一樓店面出租含地下室",
+    "price": "詳見內文",
+    "location": "台北/大安",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795861548.A.47C.html"
+  },
+  {
+    "id": 27,
+    "title": "[無/新北/深坑] 3房2廳2衛",
+    "price": "詳見內文",
+    "location": "新北/深坑",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795936494.A.24A.html"
+  },
+  {
+    "id": 28,
+    "title": "[無//] 新竹園區寶山有謙家園透天整層出租",
+    "price": "詳見內文",
+    "location": "/",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795937610.A.0A6.html"
+  },
+  {
+    "id": 29,
+    "title": "Re: [無/新竹/東區] 三房二廳 近園區",
+    "price": "詳見內文",
+    "location": "台灣",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1794476312.A.210.html"
+  },
+  {
+    "id": 30,
+    "title": "[無/新北/土城]  美麗宏國社區優質兩房",
+    "price": "詳見內文",
+    "location": "新北/土城",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1794503771.A.1E6.html"
+  },
+  {
+    "id": 31,
+    "title": "[無//]林口二房二廳家樂福樓上",
+    "price": "詳見內文",
+    "location": "/",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1794639862.A.101.html"
+  },
+  {
+    "id": 32,
+    "title": "[無/新竹/園區］關新芬蘭2房1廳2衛",
+    "price": "詳見內文",
+    "location": "台灣",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1794641475.A.7DB.html"
+  },
+  {
+    "id": 33,
+    "title": "Re: [徵/台北/多區] 2或3房整層住家",
+    "price": "詳見內文",
+    "location": "台灣",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1794662184.A.301.html"
+  },
+  {
+    "id": 34,
+    "title": "[無/新竹/竹科] {已出租}2房2廳1衛 光復路一段",
+    "price": "詳見內文",
+    "location": "新竹/竹科",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1794675122.A.6E4.html"
+  },
+  {
+    "id": 35,
+    "title": "[無/台北/信義] 象山站大空間1F 住辦店面 停車便",
+    "price": "詳見內文",
+    "location": "台北/信義",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1794707455.A.A10.html"
+  },
+  {
+    "id": 36,
+    "title": "【無/台北/中正】3房2廳2衛   近中正紀念堂捷",
+    "price": "詳見內文",
+    "location": "台灣",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1794742932.A.5E9.html"
+  },
+  {
+    "id": 37,
+    "title": "[無/高雄/鳳山] 2房2廳2衛鳳山勝中路全新大樓",
+    "price": "詳見內文",
+    "location": "高雄/鳳山",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1794749962.A.037.html"
+  },
+  {
+    "id": 38,
+    "title": "出租 這裡有車位 可以出租 板橋",
+    "price": "詳見內文",
+    "location": "台灣",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1794808275.A.C7D.html"
+  },
+  {
+    "id": 39,
+    "title": "[徵/桃園/青埔]",
+    "price": "詳見內文",
+    "location": "桃園/青埔",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1794882040.A.885.html"
+  },
+  {
+    "id": 40,
+    "title": "[無/台北/南港] 自住等級家具 6樓頂加大陽台",
+    "price": "詳見內文",
+    "location": "台北/南港",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1794916678.A.64B.html"
+  },
+  {
+    "id": 41,
+    "title": "[徵/新北/淡水] 整層兩房一廳",
+    "price": "詳見內文",
+    "location": "新北/淡水",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1794918837.A.3CF.html"
+  },
+  {
+    "id": 42,
+    "title": "[無/新北/三重] 分租雅房近捷運短租可",
+    "price": "詳見內文",
+    "location": "新北/三重",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1794942036.A.88E.html"
+  },
+  {
+    "id": 43,
+    "title": "[無/台北/內湖] 2房1廳1衛1廚 已出租",
+    "price": "詳見內文",
+    "location": "台北/內湖",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1794967058.A.3B7.html"
+  },
+  {
+    "id": 44,
+    "title": "[徵/台北/中山] 3房2衛 無障礙設施",
+    "price": "詳見內文",
+    "location": "台北/中山",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795053354.A.308.html"
+  },
+  {
+    "id": 45,
+    "title": "[徵/台中/西屯] 兩房一廳 新光逢甲文心森林",
+    "price": "詳見內文",
+    "location": "台中/西屯",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795099995.A.4E3.html"
+  },
+  {
+    "id": 46,
+    "title": "[徵/新北/新店] 1F整層住家 3房1廳2衛",
+    "price": "詳見內文",
+    "location": "新北/新店",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795154307.A.EDD.html"
+  },
+  {
+    "id": 47,
+    "title": "[徵/新北/中永和] 兩房以上整層住家",
+    "price": "詳見內文",
+    "location": "新北/中永和",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795154916.A.EE0.html"
+  },
+  {
+    "id": 48,
+    "title": "[徵/新北/土城] 116/1/1起可入住之租屋",
+    "price": "詳見內文",
+    "location": "新北/土城",
+    "source": "PTT租屋版",
+    "url": "https://www.ptt.cc/bbs/Rent_apart/M.1795183873.A.BA7.html"
   }
 ]
