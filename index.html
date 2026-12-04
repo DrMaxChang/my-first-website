@@ -102,7 +102,7 @@
 <body>
   <main>
     <h1>🏠 房屋資訊聚合器</h1>
-    <div class="muted">售屋與租屋分開找｜目前資料來源：PTT</div>
+    <div class="muted">售屋與租屋分開找｜資料來源：PTT＋永慶手動匯入</div>
     <div id="updated" class="muted">資料更新時間：載入中…</div>
 
     <div class="tabs" role="tablist" aria-label="房屋類型">
@@ -378,7 +378,15 @@
           node("div", hasPrice(h) ? "price" : "price unknown", priceText),
           node("div", "location", `📍 ${h.location}`)
         );
-
+        if (h.manual) {
+  card.append(
+    node(
+      "div",
+      "location",
+      `手動確認日期：${h.verified_at || "未提供"}｜價格與上架狀態請回原站確認`
+    )
+  );
+}
         if (h.price_evidence) {
           const details = node("details", "", "");
           details.append(
@@ -390,7 +398,10 @@
 
         try {
           const url = new URL(h.url);
-          if (url.protocol === "https:" && url.hostname === "www.ptt.cc") {
+          if (
+  url.protocol === "https:" &&
+  ["www.ptt.cc", "buy.yungching.com.tw"].includes(url.hostname)
+) {
             const link = node("a", "link", "查看原始文章");
             link.href = url.href;
             link.target = "_blank";
@@ -417,7 +428,59 @@
           cache: "no-store"
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = await response.json();
+        const pttData = await response.json();
+
+const manualResponse = await fetch(`manual_houses.json?t=${Date.now()}`, {
+  cache: "no-store"
+});
+
+if (!manualResponse.ok) {
+  throw new Error(`手動資料讀取失敗：HTTP ${manualResponse.status}`);
+}
+
+const manualData = await manualResponse.json();
+
+if (!Array.isArray(pttData) || !Array.isArray(manualData)) {
+  throw new Error("houses.json 與 manual_houses.json 必須都是陣列");
+}
+
+for (const house of manualData) {
+  if (
+    !house ||
+    house.type !== "sale" ||
+    house.city !== "台北市" ||
+    typeof house.title !== "string" ||
+    !house.title.trim() ||
+    typeof house.price_value !== "number" ||
+    !Number.isFinite(house.price_value) ||
+    house.price_value <= 0 ||
+    house.price_unit !== "萬元"
+  ) {
+    throw new Error("手動資料格式有誤：請檢查類型、縣市、標題與總價");
+  }
+
+  try {
+    const url = new URL(house.url);
+    if (
+      url.protocol !== "https:" ||
+      url.hostname !== "buy.yungching.com.tw"
+    ) {
+      throw new Error();
+    }
+  } catch (_) {
+    throw new Error("手動物件連結必須是永慶買屋網站的 HTTPS 網址");
+  }
+}
+
+const data = [
+  ...pttData,
+  ...manualData.map(house => ({
+    ...house,
+    manual: true,
+    source: `${house.source || "永慶房仲網"}／手動匯入`
+  }))
+];
+
         if (!Array.isArray(data)) throw new Error("資料格式必須是陣列");
         if (data.some(h => !h || !["sale", "rent"].includes(h.type))) {
           throw new Error("資料仍是舊版，請先執行新版 scraper.py");
@@ -435,9 +498,12 @@
             `${tab.dataset.type === "sale" ? "售屋" : "租屋"}（${total}）`;
         });
 
-        const times = houses.map(h => Date.parse(h.updated_at)).filter(Number.isFinite);
+        const times = houses
+  .filter(h => !h.manual)
+  .map(h => Date.parse(h.updated_at))
+  .filter(Number.isFinite);
         updated.textContent = times.length
-          ? "資料更新時間：" + new Intl.DateTimeFormat("zh-TW", {
+          ? "PTT 資料擷取時間：" + new Intl.DateTimeFormat("zh-TW", {
               timeZone: "Asia/Taipei",
               year: "numeric", month: "2-digit", day: "2-digit",
               hour: "2-digit", minute: "2-digit", second: "2-digit",
