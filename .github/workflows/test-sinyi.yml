@@ -22,10 +22,13 @@ jobs:
           python -m pip install requests playwright
           python -m playwright install --with-deps chromium
 
-      - name: 3. 檢查規則並測試搜尋頁
+      - name: 3. 驗證前5筆卡片解析
         run: |
           python -u - <<'PY'
+          import json
+          import re
           import sys
+          from datetime import datetime, timezone
           from urllib.parse import urlparse, urljoin
           from urllib.robotparser import RobotFileParser
 
@@ -36,10 +39,138 @@ jobs:
           ORIGIN = "https://www.sinyi.com.tw"
           TARGET = ORIGIN + "/buy/list/Taipei-city"
           ROBOTS = ORIGIN + "/robots.txt"
+          DISTRICTS = (
+              "中正區", "大同區", "中山區", "松山區",
+              "大安區", "萬華區", "信義區", "士林區",
+              "北投區", "內湖區", "南港區", "文山區"
+          )
+          PRICE_PATTERN = re.compile(
+              r"^(?P<value>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)"
+              r"(?:\.[0-9]+)?)\s*萬(?:元)?$"
+          )
+          ADDRESS_PATTERN = re.compile(
+              r"^[台臺]北市(" + "|".join(DISTRICTS) + r")"
+          )
+          LABELS = {
+              "新建案", "店長推薦", "信義嚴選",
+              "新上架", "新降價", "低總價", "預售"
+          }
 
           def stop(message):
               print("停止：" + message)
               sys.exit(1)
+
+          def parse_card(link, raw_text):
+              lines = [
+                  line.strip()
+                  for line in raw_text.splitlines()
+                  if line.strip()
+              ]
+              notes = []
+              price_hits = []
+
+              # 僅接受獨立一行、以「萬／萬元」結尾的金額。
+              # 不從百分比、坪數、屋齡或標題中猜價格。
+              for line in lines:
+                  match = PRICE_PATTERN.fullmatch(line)
+                  if match:
+                      value = float(match.group("value").replace(",", ""))
+                      if value > 0:
+                          price_hits.append((value, line))
+
+              price_value = None
+              price_evidence = None
+              if len(price_hits) == 1:
+                  price_value, price_evidence = price_hits[0]
+              elif not price_hits:
+                  notes.append("未找到唯一明確的萬元價格行")
+              else:
+                  notes.append("出現多個價格行，不猜哪個是目前總價")
+
+              address_hits = [
+                  (index, line, ADDRESS_PATTERN.match(line))
+                  for index, line in enumerate(lines)
+                  if ADDRESS_PATTERN.match(line)
+              ]
+
+              district = None
+              location = None
+              title_candidate = None
+
+              if len(address_hits) == 1:
+                  index, location, match = address_hits[0]
+                  district = match.group(1)
+
+                  # 根據上一輪觀察，標題位於地址前一行。
+                  # 這仍是待人工驗證的結構假設。
+                  if index > 0:
+                      candidate = lines[index - 1]
+                      invalid_title = (
+                          candidate in LABELS
+                          or PRICE_PATTERN.fullmatch(candidate)
+                          or re.fullmatch(r"[0-9.]+\s*%", candidate)
+                          or "含車位" in candidate
+                          or "不含車位" in candidate
+                      )
+                      if not invalid_title:
+                          title_candidate = candidate
+
+                  if title_candidate is None:
+                      notes.append("地址前一行無法可靠判定為標題")
+              elif not address_hits:
+                  notes.append("未找到台北市行政區地址行")
+              else:
+                  notes.append("出現多個地址行，需檢查卡片範圍")
+
+              parking_lines = [line for line in lines if "車位" in line]
+              included = any(
+                  re.search(r"(?<!不)含車位(?:價|價格)?", line)
+                  for line in parking_lines
+              )
+              excluded = any("不含車位" in line for line in parking_lines)
+
+              if included and not excluded:
+                  parking_status = "卡片標示含車位價"
+              elif excluded and not included:
+                  parking_status = "卡片標示不含車位價"
+              else:
+                  parking_status = "未確認"
+                  if included and excluded:
+                      notes.append("車位標示互相衝突，需人工確認")
+
+              parsed = urlparse(link)
+              house_id = parsed.path.rstrip("/").split("/")[-1]
+              if not re.fullmatch(r"[A-Za-z0-9]+", house_id):
+                  house_id = None
+                  notes.append("物件編號格式需人工確認")
+
+              complete = all(
+                  value is not None
+                  for value in (price_value, district, title_candidate, house_id)
+              )
+
+              return {
+                  "source": "信義房屋",
+                  "type": "sale",
+                  "house_id": house_id,
+                  "title_candidate": title_candidate,
+                  "city": "台北市" if district else None,
+                  "district": district,
+                  "location": location,
+                  "price_value": price_value,
+                  "price_unit": "萬元",
+                  "price_evidence": price_evidence,
+                  "parking_status": parking_status,
+                  "parking_evidence": parking_lines,
+                  "url": link,
+                  "observed_at": datetime.now(timezone.utc).isoformat(),
+                  "parse_status": (
+                      "欄位齊全，仍待人工核對"
+                      if complete else "需人工確認"
+                  ),
+                  "notes": notes,
+                  "raw_card_text": raw_text
+              }
 
           print("=== A. 檢查 robots.txt ===")
           response = requests.get(
@@ -51,21 +182,20 @@ jobs:
           print("robots.txt HTTP 狀態：", response.status_code)
 
           if response.status_code != 200:
-              stop("無法正常讀取規則，不重試或改用瀏覽器繞過。")
+              stop("無法正常讀取規則，不重試或繞過。")
 
           if "<html" in response.text.lower():
-              stop("回應看起來是 HTML，無法確認爬蟲規則。")
+              stop("回應看起來是 HTML，無法確認規則。")
 
           rules = RobotFileParser()
           rules.parse(response.text.splitlines())
 
           if not rules.can_fetch("*", TARGET):
-              stop("爬蟲規則不允許讀取目標搜尋頁。")
+              stop("規則不允許讀取目標搜尋頁。")
 
-          print("目標搜尋頁通過 robots.txt 路徑檢查。")
-          print("注意：這不是資料轉載授權。")
+          print("目標頁通過路徑檢查；這不是資料轉載授權。")
 
-          print("\n=== B. 開啟 Chromium 瀏覽器 ===")
+          print("\n=== B. 開啟搜尋頁 ===")
           with sync_playwright() as p:
               browser = p.chromium.launch(headless=True)
               context = browser.new_context(
@@ -79,21 +209,18 @@ jobs:
                   request = route.request
                   parsed = urlparse(request.url)
 
-                  # 不跟隨主頁轉址；本次只測指定搜尋頁。
                   if request.is_navigation_request() and request.frame == page.main_frame:
                       if request.redirected_from is not None:
                           blocked.append("主頁轉址")
                           route.abort()
                           return
 
-                  # 信義主站請求也遵守已讀取的 robots.txt。
                   if parsed.hostname == "www.sinyi.com.tw":
                       if not rules.can_fetch("*", request.url):
                           blocked.append(parsed.path)
                           route.abort()
                           return
 
-                  # 減少不必要的流量；不下載圖片、影音及字型。
                   if request.resource_type in {"image", "media", "font"}:
                       route.abort()
                       return
@@ -109,47 +236,53 @@ jobs:
                       timeout=45000
                   )
               except PlaywrightTimeoutError:
-                  stop("搜尋頁載入逾時，不自動重試。")
+                  stop("載入逾時，不自動重試。")
 
               if result is None:
-                  stop("沒有收到主頁 HTTP 回應。")
+                  stop("沒有主頁 HTTP 回應。")
 
               print("搜尋頁 HTTP 狀態：", result.status)
-              print("目前網址：", page.url)
-
-              if result.status != 200:
-                  stop("搜尋頁不是正常回應，不重試或繞過。")
-
-              # 只等待頁面正常載入，不點擊、不翻頁、不登入。
-              try:
-                  page.wait_for_selector(
-                      'a[href*="/buy/house/"], a[href*="/buy/detail/"]',
-                      state="attached",
-                      timeout=15000
-                  )
-              except PlaywrightTimeoutError:
-                  print("等待期間未找到符合候選規則的物件連結。")
-
-              print("\n=== C. 檢查可見頁面 ===")
               print("頁面標題：", page.title())
 
-              body = page.locator("body").inner_text(timeout=15000)
-              print("頁面文字長度：", len(body))
-              print("是否出現「台北」：", "台北" in body or "臺北" in body)
+              if result.status != 200:
+                  stop("主頁不是正常回應，不重試或繞過。")
 
+              selector = 'a[href*="/buy/house/"], a[href*="/buy/detail/"]'
+              try:
+                  # 等待至少5張帶有價格與台北地址的可見候選卡片。
+                  page.wait_for_function(
+                      """selector => {
+                          const cards = [...document.querySelectorAll(selector)];
+                          const ready = cards.filter(el => {
+                              const text = el.innerText || "";
+                              return el.getClientRects().length > 0 &&
+                                  /[台臺]北市/.test(text) &&
+                                  /[0-9].*萬/.test(text);
+                          });
+                          return ready.length >= 5;
+                      }""",
+                      arg=selector,
+                      timeout=20000
+                  )
+              except PlaywrightTimeoutError:
+                  print("未等到5張完整候選卡片，將檢查目前可見內容。")
+
+              body = page.locator("body").inner_text(timeout=15000)
               challenge_words = [
                   "驗證您是人類", "驗證你是人類",
                   "Verify you are human", "Access Denied",
                   "存取遭拒", "存取被拒"
               ]
               if any(word.lower() in body.lower() for word in challenge_words):
-                  stop("頁面可能是驗證或拒絕存取畫面，請人工確認。")
+                  stop("可能是驗證或拒絕畫面，請人工確認。")
 
-              anchors = page.locator("a[href]").evaluate_all("""
-                  elements => elements.map(el => ({
-                      href: el.getAttribute("href"),
-                      text: (el.innerText || "").trim()
-                  }))
+              anchors = page.locator(selector).evaluate_all("""
+                  elements => elements
+                      .filter(el => el.getClientRects().length > 0)
+                      .map(el => ({
+                          href: el.getAttribute("href"),
+                          text: (el.innerText || "").trim()
+                      }))
               """)
 
               candidates = {}
@@ -158,27 +291,49 @@ jobs:
                   parsed = urlparse(link)
 
                   if (
-                      parsed.scheme == "https"
-                      and parsed.hostname == "www.sinyi.com.tw"
-                      and parsed.path.startswith(("/buy/house/", "/buy/detail/"))
-                      and rules.can_fetch("*", link)
+                      parsed.scheme != "https"
+                      or parsed.hostname != "www.sinyi.com.tw"
+                      or not parsed.path.startswith(("/buy/house/", "/buy/detail/"))
+                      or not rules.can_fetch("*", link)
                   ):
-                      candidates.setdefault(link, item["text"][:100])
+                      continue
 
-              print("符合目前候選規則的連結數：", len(candidates))
-              for index, (link, text) in enumerate(list(candidates.items())[:5], 1):
-                  print(f"候選 {index}：{text or '連結無文字'}")
-                  print("網址：", link)
+                  # 以物件路徑去重，不受追蹤參數影響。
+                  key = parsed.path.rstrip("/")
+                  old = candidates.get(key)
+                  if old is None or len(item["text"]) > len(old["text"]):
+                      candidates[key] = {"url": link, "text": item["text"]}
 
-              print("因規則或轉址而阻擋的請求數：", len(blocked))
+              sample = list(candidates.values())[:5]
+              print("目前可見且去重後的候選數：", len(candidates))
+              print("本次解析筆數：", len(sample))
 
-              print("\n=== 測試結論 ===")
-              if candidates:
-                  print("已讀到搜尋頁及候選連結；尚未驗證物件內容與總價。")
-              else:
-                  print("尚未證明能取得房源；可能是頁面結構不同或資料未載入。")
+              if not sample:
+                  stop("沒有可解析的卡片，請檢查頁面結構。")
 
-              print("本次未讀取物件詳情頁、未翻頁、未寫入 houses.json。")
+              print("\n=== C. 前5筆解析結果 ===")
+              results = []
+              for index, item in enumerate(sample, 1):
+                  record = parse_card(item["url"], item["text"])
+                  results.append(record)
+                  print(f"\n--- 第 {index} 筆 ---")
+                  print(json.dumps(record, ensure_ascii=False, indent=2))
+
+              complete_count = sum(
+                  record["parse_status"] == "欄位齊全，仍待人工核對"
+                  for record in results
+              )
+
+              print("\n=== D. 驗證摘要 ===")
+              print("解析筆數：", len(results))
+              print("主要欄位齊全筆數：", complete_count)
+              print("需進一步檢查筆數：", len(results) - complete_count)
+              print("因規則或轉址阻擋的請求數：", len(blocked))
+              print("標題使用地址前一行推定，必須人工對照。")
+              print("未確認車位，不代表不含車位。")
+              print("未讀取詳情頁、未翻頁、未登入。")
+              print("未寫入任何資料檔，也未修改 houses.json。")
+
               context.close()
               browser.close()
           PY
