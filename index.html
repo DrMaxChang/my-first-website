@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>房屋資訊聚合器｜售屋與租屋</title>
+  <title>房屋資訊聚合器｜PTT 售屋與租屋</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -81,7 +81,7 @@
     .location { color: #64748b; font-size: 14px; margin-bottom: 12px; }
     details { font-size: 13px; color: #64748b; margin-bottom: 16px; }
     summary { cursor: pointer; }
-    .evidence { overflow-wrap: anywhere; line-height: 1.7; }
+    .evidence { overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.7; }
     .link {
       display: block; margin-top: auto; padding: 11px; text-align: center;
       color: #334155; text-decoration: none; background: #f8fafc;
@@ -102,7 +102,7 @@
 <body>
   <main>
     <h1>🏠 房屋資訊聚合器</h1>
-    <div class="muted">售屋與租屋分開找｜資料來源：PTT＋永慶手動匯入</div>
+    <div class="muted">售屋與租屋分開找｜目前資料來源：PTT</div>
     <div id="updated" class="muted">資料更新時間：載入中…</div>
 
     <div class="tabs" role="tablist" aria-label="房屋類型">
@@ -165,11 +165,11 @@
     </section>
 
     <footer class="muted">
-      價格由文章的明確價格欄位自動擷取，可能有解析誤差；
+      價格由 PTT 文章的明確價格欄位自動擷取，可能有解析誤差；
       車位、管理費及其他費用是否包含，請查看原文確認。<br>
       預算篩選依刊登價格進行，不包含另外估算的稅費、貸款或其他交易成本。<br>
       無法可靠辨識時不猜價格。物件是否仍可交易，請向刊登者確認。<br>
-      更新時間是資料擷取時間，不是文章刊登時間；目前未整合其他房仲平台。
+      更新時間是資料擷取時間，不是文章刊登時間；目前僅使用 PTT 資料。
     </footer>
   </main>
 
@@ -209,6 +209,15 @@
       return typeof house.price_value === "number" &&
         Number.isFinite(house.price_value) &&
         house.price_value > 0;
+    }
+
+    function isPttUrl(value) {
+      try {
+        const url = new URL(value);
+        return url.protocol === "https:" && url.hostname === "www.ptt.cc";
+      } catch (_) {
+        return false;
+      }
     }
 
     function rebuildCities() {
@@ -363,7 +372,8 @@
         const badges = node("div", "badges", "");
         badges.append(
           node("span", `badge ${h.type}`, h.type === "sale" ? "售屋" : "租屋"),
-          node("span", "badge source", h.source)
+          node("span", "badge source",
+            h.type === "sale" ? "PTT房屋買賣版" : "PTT公寓租屋版")
         );
 
         const priceText = hasPrice(h)
@@ -378,15 +388,7 @@
           node("div", hasPrice(h) ? "price" : "price unknown", priceText),
           node("div", "location", `📍 ${h.location}`)
         );
-        if (h.manual) {
-  card.append(
-    node(
-      "div",
-      "location",
-      `手動確認日期：${h.verified_at || "未提供"}｜價格與上架狀態請回原站確認`
-    )
-  );
-}
+
         if (h.price_evidence) {
           const details = node("details", "", "");
           details.append(
@@ -396,19 +398,14 @@
           card.append(details);
         }
 
-        try {
-          const url = new URL(h.url);
-          if (
-  url.protocol === "https:" &&
-  ["www.ptt.cc", "buy.yungching.com.tw"].includes(url.hostname)
-) {
-            const link = node("a", "link", "查看原始文章");
-            link.href = url.href;
-            link.target = "_blank";
-            link.rel = "noopener noreferrer";
-            card.append(link);
-          }
-        } catch (_) {}
+        if (isPttUrl(h.url)) {
+          const link = node("a", "link", "查看原始文章");
+          link.href = h.url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          card.append(link);
+        }
+
         list.append(card);
       });
     }
@@ -417,6 +414,7 @@
     [search, minBudget, maxBudget].forEach(el =>
       el.addEventListener("input", render)
     );
+
     document.getElementById("reset").addEventListener("click", () => {
       clearFilters();
       render();
@@ -424,69 +422,21 @@
 
     async function load() {
       try {
+        // 僅讀取 PTT 爬蟲產生的資料，不載入其他資料檔案。
         const response = await fetch(`houses.json?t=${Date.now()}`, {
           cache: "no-store"
         });
+
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const pttData = await response.json();
-
-const manualResponse = await fetch(`manual_houses.json?t=${Date.now()}`, {
-  cache: "no-store"
-});
-
-if (!manualResponse.ok) {
-  throw new Error(`手動資料讀取失敗：HTTP ${manualResponse.status}`);
-}
-
-const manualData = await manualResponse.json();
-
-if (!Array.isArray(pttData) || !Array.isArray(manualData)) {
-  throw new Error("houses.json 與 manual_houses.json 必須都是陣列");
-}
-
-for (const house of manualData) {
-  if (
-    !house ||
-    house.type !== "sale" ||
-    house.city !== "台北市" ||
-    typeof house.title !== "string" ||
-    !house.title.trim() ||
-    typeof house.price_value !== "number" ||
-    !Number.isFinite(house.price_value) ||
-    house.price_value <= 0 ||
-    house.price_unit !== "萬元"
-  ) {
-    throw new Error("手動資料格式有誤：請檢查類型、縣市、標題與總價");
-  }
-
-  try {
-    const url = new URL(house.url);
-    if (
-      url.protocol !== "https:" ||
-      url.hostname !== "buy.yungching.com.tw"
-    ) {
-      throw new Error();
-    }
-  } catch (_) {
-    throw new Error("手動物件連結必須是永慶買屋網站的 HTTPS 網址");
-  }
-}
-
-const data = [
-  ...pttData,
-  ...manualData.map(house => ({
-    ...house,
-    manual: true,
-    source: `${house.source || "永慶房仲網"}／手動匯入`
-  }))
-];
+        const data = await response.json();
 
         if (!Array.isArray(data)) throw new Error("資料格式必須是陣列");
         if (data.some(h => !h || !["sale", "rent"].includes(h.type))) {
           throw new Error("資料仍是舊版，請先執行新版 scraper.py");
         }
 
-        houses = data.map(h => ({
+        // 若資料檔意外混入非 PTT 連結，也不在本頁顯示。
+        houses = data.filter(h => isPttUrl(h.url)).map(h => ({
           ...h,
           city: h.city || "地點未提供",
           location: h.location || "地點未提供"
@@ -499,11 +449,11 @@ const data = [
         });
 
         const times = houses
-  .filter(h => !h.manual)
-  .map(h => Date.parse(h.updated_at))
-  .filter(Number.isFinite);
+          .map(h => Date.parse(h.updated_at))
+          .filter(Number.isFinite);
+
         updated.textContent = times.length
-          ? "PTT 資料擷取時間：" + new Intl.DateTimeFormat("zh-TW", {
+          ? "資料更新時間：" + new Intl.DateTimeFormat("zh-TW", {
               timeZone: "Asia/Taipei",
               year: "numeric", month: "2-digit", day: "2-digit",
               hour: "2-digit", minute: "2-digit", second: "2-digit",
@@ -529,6 +479,7 @@ const data = [
         updated.textContent = "資料更新時間：無法取得";
       }
     }
+
     load();
   </script>
 </body>
