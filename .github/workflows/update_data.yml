@@ -1,32 +1,33 @@
 name: 自動更新房屋資料
 
-# 什麼時候要執行這個機器人？
 on:
   schedule:
-    - cron: '0 * * * *' # 每小時的第 0 分鐘自動執行一次
-  workflow_dispatch: # 允許我們在網頁上手動點擊按鈕執行 (測試用)
+    - cron: '0 * * * *'
+  workflow_dispatch:
 
-# 機器人要做哪些工作？
 jobs:
   update-data:
-    runs-on: ubuntu-latest # 給機器人一台 Linux 電腦
+    runs-on: ubuntu-latest
     
     steps:
       - name: 1. 取得倉庫的程式碼
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4 # 升級到 v4
 
       - name: 2. 安裝 Python 環境
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5 # 升級到 v5
         with:
           python-version: '3.10'
 
-      - name: 3. 執行 Python 程式
+      - name: 3. 安裝爬蟲必備套件 (新增這一步！)
+        run: pip install requests beautifulsoup4
+
+      - name: 4. 執行 Python 爬蟲程式
         run: python scraper.py
 
-      - name: 4. 將更新後的 houses.json 存回 GitHub
+      - name: 5. 將更新後的 houses.json 存回 GitHub
         run: |
           git config --global user.name "GitHub Actions Bot"
           git config --global user.email "actions@github.com"
           git add houses.json
-          git commit -m "🤖 自動更新房屋資料" || exit 0
+          git commit -m "🤖 自動抓取最新 PTT 租屋資料" || exit 0
           git push
