@@ -27,20 +27,36 @@
     button:focus-visible, a:focus-visible {
       outline: 3px solid #60a5fa; outline-offset: 3px;
     }
+    input:focus, select:focus { outline: 2px solid #93c5fd; }
     .filters {
-      display: grid; grid-template-columns: 1fr 2fr 1fr;
-      gap: 16px; margin: 20px 0; padding: 20px;
-      background: white; border: 1px solid #e2e8f0; border-radius: 12px;
+      margin: 20px 0; padding: 20px; background: white;
+      border: 1px solid #e2e8f0; border-radius: 12px;
     }
-    label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+    .filter-row {
+      display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 16px;
+    }
+    .budget-row {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+      margin-top: 18px;
+    }
+    label {
+      display: block; margin-bottom: 8px;
+      font-size: 14px; font-weight: 600;
+    }
     input, select {
       width: 100%; padding: 12px; border: 1px solid #cbd5e1;
       border-radius: 8px; color: #1e293b; background: white;
     }
-    .summary { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .help { margin: 10px 0 0; }
+    .validation { color: #b91c1c; font-size: 14px; margin: 10px 0 0; }
+    .summary {
+      display: flex; justify-content: space-between;
+      align-items: center; gap: 12px; margin-bottom: 16px;
+    }
     #reset {
       border: 1px solid #cbd5e1; border-radius: 6px;
       padding: 6px 12px; background: white; cursor: pointer;
+      white-space: nowrap;
     }
     .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
     .card {
@@ -53,8 +69,14 @@
     .sale { color: #b91c1c; background: #fee2e2; }
     .rent { color: #166534; background: #dcfce7; }
     .source { color: #1d4ed8; background: #dbeafe; }
-    h2 { font-size: 17px; line-height: 1.6; margin: 14px 0 10px; overflow-wrap: anywhere; }
-    .price { color: #dc2626; font-size: 27px; font-weight: 800; margin-bottom: 8px; }
+    h2 {
+      font-size: 17px; line-height: 1.6;
+      margin: 14px 0 10px; overflow-wrap: anywhere;
+    }
+    .price {
+      color: #dc2626; font-size: 27px;
+      font-weight: 800; margin-bottom: 8px;
+    }
     .unknown { color: #64748b; font-size: 20px; }
     .location { color: #64748b; font-size: 14px; margin-bottom: 12px; }
     details { font-size: 13px; color: #64748b; margin-bottom: 16px; }
@@ -72,7 +94,7 @@
     @media (max-width: 640px) {
       main { padding: 20px 14px; }
       h1 { font-size: 23px; }
-      .filters, .grid { grid-template-columns: 1fr; }
+      .filter-row, .budget-row, .grid { grid-template-columns: 1fr; }
       .tab { flex: 1; padding: 12px; }
     }
   </style>
@@ -94,22 +116,44 @@
 
     <section id="panel" role="tabpanel" aria-labelledby="tab-sale" tabindex="0">
       <div class="filters">
-        <div>
-          <label for="city">縣市</label>
-          <select id="city"><option value="">全部縣市</option></select>
+        <div class="filter-row">
+          <div>
+            <label for="city">縣市</label>
+            <select id="city"><option value="">全部縣市</option></select>
+          </div>
+          <div>
+            <label for="search">關鍵字</label>
+            <input id="search" type="search" placeholder="例如：大安、車位、電梯">
+          </div>
+          <div>
+            <label for="sort">排序</label>
+            <select id="sort">
+              <option value="default">預設順序</option>
+              <option value="low">價格低到高</option>
+              <option value="high">價格高到低</option>
+            </select>
+          </div>
         </div>
-        <div>
-          <label for="search">關鍵字</label>
-          <input id="search" type="search" placeholder="例如：大安、車位、電梯">
+
+        <div class="budget-row">
+          <div>
+            <label id="min-label" for="min-budget">最低預算（萬元）</label>
+            <input id="min-budget" type="number" min="0" step="any"
+              inputmode="decimal" placeholder="例如：1000"
+              aria-describedby="budget-help budget-error">
+          </div>
+          <div>
+            <label id="max-label" for="max-budget">最高預算（萬元）</label>
+            <input id="max-budget" type="number" min="0" step="any"
+              inputmode="decimal" placeholder="例如：2000"
+              aria-describedby="budget-help budget-error">
+          </div>
         </div>
-        <div>
-          <label for="sort">排序</label>
-          <select id="sort">
-            <option value="default">預設順序</option>
-            <option value="low">價格低到高</option>
-            <option value="high">價格高到低</option>
-          </select>
-        </div>
+
+        <p id="budget-help" class="muted help">
+          售屋以萬元篩選。可只填一端；設定預算時，排除未辨識價格的物件。
+        </p>
+        <p id="budget-error" class="validation" role="status" hidden></p>
       </div>
 
       <div class="summary">
@@ -123,6 +167,7 @@
     <footer class="muted">
       價格由文章的明確價格欄位自動擷取，可能有解析誤差；
       車位、管理費及其他費用是否包含，請查看原文確認。<br>
+      預算篩選依刊登價格進行，不包含另外估算的稅費、貸款或其他交易成本。<br>
       無法可靠辨識時不猜價格。物件是否仍可交易，請向刊登者確認。<br>
       更新時間是資料擷取時間，不是文章刊登時間；目前未整合其他房仲平台。
     </footer>
@@ -134,6 +179,12 @@
     const city = document.getElementById("city");
     const search = document.getElementById("search");
     const sort = document.getElementById("sort");
+    const minBudget = document.getElementById("min-budget");
+    const maxBudget = document.getElementById("max-budget");
+    const minLabel = document.getElementById("min-label");
+    const maxLabel = document.getElementById("max-label");
+    const budgetHelp = document.getElementById("budget-help");
+    const budgetError = document.getElementById("budget-error");
     const count = document.getElementById("count");
     const list = document.getElementById("list");
     const status = document.getElementById("status");
@@ -156,7 +207,8 @@
 
     function hasPrice(house) {
       return typeof house.price_value === "number" &&
-        Number.isFinite(house.price_value);
+        Number.isFinite(house.price_value) &&
+        house.price_value > 0;
     }
 
     function rebuildCities() {
@@ -168,7 +220,32 @@
       cities.forEach(value => city.add(new Option(value, value)));
     }
 
+    function updateBudgetLabels() {
+      const isSale = activeType === "sale";
+      const unit = isSale ? "萬元" : "元／月";
+      minLabel.textContent = `最低預算（${unit}）`;
+      maxLabel.textContent = `最高預算（${unit}）`;
+      minBudget.placeholder = isSale ? "例如：1000" : "例如：10000";
+      maxBudget.placeholder = isSale ? "例如：2000" : "例如：20000";
+      budgetHelp.textContent =
+        `${isSale ? "售屋" : "租屋"}以${unit}篩選。` +
+        "可只填一端；設定預算時，排除未辨識價格的物件。";
+    }
+
+    function clearFilters() {
+      city.value = "";
+      search.value = "";
+      sort.value = "default";
+      minBudget.value = "";
+      maxBudget.value = "";
+      minBudget.removeAttribute("aria-invalid");
+      maxBudget.removeAttribute("aria-invalid");
+      budgetError.hidden = true;
+      budgetError.textContent = "";
+    }
+
     function activateTab(tab, focus = false) {
+      const changed = activeType !== tab.dataset.type;
       activeType = tab.dataset.type;
       tabs.forEach(button => {
         const selected = button === tab;
@@ -177,10 +254,11 @@
       });
       panel.setAttribute("aria-labelledby", tab.id);
 
-      // 切換類型時清空條件，避免售屋條件讓租屋頁看似沒有資料。
-      search.value = "";
-      sort.value = "default";
-      rebuildCities();
+      if (changed) {
+        clearFilters();
+        rebuildCities();
+      }
+      updateBudgetLabels();
       render();
       if (focus) tab.focus();
     }
@@ -200,18 +278,66 @@
       });
     });
 
+    function readBudget() {
+      const inputs = [minBudget, maxBudget];
+      inputs.forEach(input => input.removeAttribute("aria-invalid"));
+      budgetError.hidden = true;
+      budgetError.textContent = "";
+
+      for (const input of inputs) {
+        if (input.validity.badInput ||
+            (input.value !== "" &&
+             (!Number.isFinite(input.valueAsNumber) || input.valueAsNumber < 0))) {
+          input.setAttribute("aria-invalid", "true");
+          budgetError.textContent = "請輸入有效的非負數預算。";
+          budgetError.hidden = false;
+          return null;
+        }
+      }
+
+      const min = minBudget.value === "" ? null : minBudget.valueAsNumber;
+      const max = maxBudget.value === "" ? null : maxBudget.valueAsNumber;
+
+      if (min !== null && max !== null && min > max) {
+        minBudget.setAttribute("aria-invalid", "true");
+        maxBudget.setAttribute("aria-invalid", "true");
+        budgetError.textContent = "最低預算不能高於最高預算，請調整金額。";
+        budgetError.hidden = false;
+        return null;
+      }
+
+      return { min, max, enabled: min !== null || max !== null };
+    }
+
     function render() {
       if (!loaded) return;
+      const budget = readBudget();
+      list.replaceChildren();
+
+      if (!budget) {
+        count.textContent = "請先修正預算條件";
+        status.hidden = false;
+        status.className = "empty";
+        status.textContent = "預算條件無效，暫不顯示物件。";
+        return;
+      }
+
       const keyword = normalize(search.value.trim());
-      const result = houses.filter(h =>
+      const matching = houses.filter(h =>
         h.type === activeType &&
         (!city.value || h.city === city.value) &&
         normalize([h.title, h.location, h.city].join(" ")).includes(keyword)
       );
 
+      const result = matching.filter(h => {
+        if (!budget.enabled) return true;
+        if (!hasPrice(h)) return false;
+        return (budget.min === null || h.price_value >= budget.min) &&
+          (budget.max === null || h.price_value <= budget.max);
+      });
+
       if (sort.value !== "default") {
         result.sort((a, b) => {
-          // 沒有可辨識價格的物件固定放最後。
           if (!hasPrice(a) && !hasPrice(b)) return 0;
           if (!hasPrice(a)) return 1;
           if (!hasPrice(b)) return -1;
@@ -222,14 +348,15 @@
       }
 
       const known = result.filter(hasPrice).length;
+      const excludedUnknown = matching.filter(h => !hasPrice(h)).length;
       count.textContent =
         `${activeType === "sale" ? "售屋" : "租屋"} ${result.length} 筆｜` +
-        `${known} 筆已辨識價格`;
+        `${known} 筆已辨識價格` +
+        (budget.enabled ? `｜預算篩選已排除 ${excludedUnknown} 筆未辨識價格資料` : "");
 
-      list.replaceChildren();
       status.hidden = result.length > 0;
       status.className = "empty";
-      status.textContent = "沒有符合條件的資料，請調整縣市或關鍵字。";
+      status.textContent = "沒有符合條件的資料，請調整預算、縣市或關鍵字。";
 
       result.forEach(h => {
         const card = node("article", "card", "");
@@ -238,11 +365,17 @@
           node("span", `badge ${h.type}`, h.type === "sale" ? "售屋" : "租屋"),
           node("span", "badge source", h.source)
         );
+
+        const priceText = hasPrice(h)
+          ? `${new Intl.NumberFormat("zh-TW", {
+              maximumFractionDigits: 2
+            }).format(h.price_value)} ${h.type === "sale" ? "萬元" : "元/月"}`
+          : "價格未能辨識";
+
         card.append(
           badges,
           node("h2", "", h.title),
-          node("div", hasPrice(h) ? "price" : "price unknown",
-            hasPrice(h) ? h.price : "價格未能辨識"),
+          node("div", hasPrice(h) ? "price" : "price unknown", priceText),
           node("div", "location", `📍 ${h.location}`)
         );
 
@@ -270,11 +403,11 @@
     }
 
     [city, sort].forEach(el => el.addEventListener("change", render));
-    search.addEventListener("input", render);
+    [search, minBudget, maxBudget].forEach(el =>
+      el.addEventListener("input", render)
+    );
     document.getElementById("reset").addEventListener("click", () => {
-      city.value = "";
-      search.value = "";
-      sort.value = "default";
+      clearFilters();
       render();
     });
 
@@ -314,6 +447,7 @@
 
         loaded = true;
         rebuildCities();
+        updateBudgetLabels();
         render();
 
         if (houses.length && !houses.some(h =>
