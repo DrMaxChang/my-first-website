@@ -1,0 +1,184 @@
+name: 信義台北市瀏覽器測試
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-sinyi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: 1. 安裝 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 2. 安裝測試套件及瀏覽器
+        run: |
+          python -m pip install requests playwright
+          python -m playwright install --with-deps chromium
+
+      - name: 3. 檢查規則並測試搜尋頁
+        run: |
+          python -u - <<'PY'
+          import sys
+          from urllib.parse import urlparse, urljoin
+          from urllib.robotparser import RobotFileParser
+
+          import requests
+          from playwright.sync_api import sync_playwright
+          from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
+          ORIGIN = "https://www.sinyi.com.tw"
+          TARGET = ORIGIN + "/buy/list/Taipei-city"
+          ROBOTS = ORIGIN + "/robots.txt"
+
+          def stop(message):
+              print("停止：" + message)
+              sys.exit(1)
+
+          print("=== A. 檢查 robots.txt ===")
+          response = requests.get(
+              ROBOTS,
+              timeout=30,
+              allow_redirects=False,
+              headers={"User-Agent": "HousingLearningTest/1.0"}
+          )
+          print("robots.txt HTTP 狀態：", response.status_code)
+
+          if response.status_code != 200:
+              stop("無法正常讀取規則，不重試或改用瀏覽器繞過。")
+
+          if "<html" in response.text.lower():
+              stop("回應看起來是 HTML，無法確認爬蟲規則。")
+
+          rules = RobotFileParser()
+          rules.parse(response.text.splitlines())
+
+          if not rules.can_fetch("*", TARGET):
+              stop("爬蟲規則不允許讀取目標搜尋頁。")
+
+          print("目標搜尋頁通過 robots.txt 路徑檢查。")
+          print("注意：這不是資料轉載授權。")
+
+          print("\n=== B. 開啟 Chromium 瀏覽器 ===")
+          with sync_playwright() as p:
+              browser = p.chromium.launch(headless=True)
+              context = browser.new_context(
+                  locale="zh-TW",
+                  viewport={"width": 1280, "height": 800}
+              )
+              page = context.new_page()
+              blocked = []
+
+              def filter_request(route):
+                  request = route.request
+                  parsed = urlparse(request.url)
+
+                  # 不跟隨主頁轉址；本次只測指定搜尋頁。
+                  if request.is_navigation_request() and request.frame == page.main_frame:
+                      if request.redirected_from is not None:
+                          blocked.append("主頁轉址")
+                          route.abort()
+                          return
+
+                  # 信義主站請求也遵守已讀取的 robots.txt。
+                  if parsed.hostname == "www.sinyi.com.tw":
+                      if not rules.can_fetch("*", request.url):
+                          blocked.append(parsed.path)
+                          route.abort()
+                          return
+
+                  # 減少不必要的流量；不下載圖片、影音及字型。
+                  if request.resource_type in {"image", "media", "font"}:
+                      route.abort()
+                      return
+
+                  route.continue_()
+
+              page.route("**/*", filter_request)
+
+              try:
+                  result = page.goto(
+                      TARGET,
+                      wait_until="domcontentloaded",
+                      timeout=45000
+                  )
+              except PlaywrightTimeoutError:
+                  stop("搜尋頁載入逾時，不自動重試。")
+
+              if result is None:
+                  stop("沒有收到主頁 HTTP 回應。")
+
+              print("搜尋頁 HTTP 狀態：", result.status)
+              print("目前網址：", page.url)
+
+              if result.status != 200:
+                  stop("搜尋頁不是正常回應，不重試或繞過。")
+
+              # 只等待頁面正常載入，不點擊、不翻頁、不登入。
+              try:
+                  page.wait_for_selector(
+                      'a[href*="/buy/house/"], a[href*="/buy/detail/"]',
+                      state="attached",
+                      timeout=15000
+                  )
+              except PlaywrightTimeoutError:
+                  print("等待期間未找到符合候選規則的物件連結。")
+
+              print("\n=== C. 檢查可見頁面 ===")
+              print("頁面標題：", page.title())
+
+              body = page.locator("body").inner_text(timeout=15000)
+              print("頁面文字長度：", len(body))
+              print("是否出現「台北」：", "台北" in body or "臺北" in body)
+
+              challenge_words = [
+                  "驗證您是人類", "驗證你是人類",
+                  "Verify you are human", "Access Denied",
+                  "存取遭拒", "存取被拒"
+              ]
+              if any(word.lower() in body.lower() for word in challenge_words):
+                  stop("頁面可能是驗證或拒絕存取畫面，請人工確認。")
+
+              anchors = page.locator("a[href]").evaluate_all("""
+                  elements => elements.map(el => ({
+                      href: el.getAttribute("href"),
+                      text: (el.innerText || "").trim()
+                  }))
+              """)
+
+              candidates = {}
+              for item in anchors:
+                  link = urljoin(page.url, item["href"] or "")
+                  parsed = urlparse(link)
+
+                  if (
+                      parsed.scheme == "https"
+                      and parsed.hostname == "www.sinyi.com.tw"
+                      and parsed.path.startswith(("/buy/house/", "/buy/detail/"))
+                      and rules.can_fetch("*", link)
+                  ):
+                      candidates.setdefault(link, item["text"][:100])
+
+              print("符合目前候選規則的連結數：", len(candidates))
+              for index, (link, text) in enumerate(list(candidates.items())[:5], 1):
+                  print(f"候選 {index}：{text or '連結無文字'}")
+                  print("網址：", link)
+
+              print("因規則或轉址而阻擋的請求數：", len(blocked))
+
+              print("\n=== 測試結論 ===")
+              if candidates:
+                  print("已讀到搜尋頁及候選連結；尚未驗證物件內容與總價。")
+              else:
+                  print("尚未證明能取得房源；可能是頁面結構不同或資料未載入。")
+
+              print("本次未讀取物件詳情頁、未翻頁、未寫入 houses.json。")
+              context.close()
+              browser.close()
+          PY
