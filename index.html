@@ -1,82 +1,335 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>我的租屋聚合器</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>房屋資訊聚合器｜售屋與租屋</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: #f3f4f6; color: #1e293b;
+      font-family: system-ui, -apple-system, "Microsoft JhengHei", sans-serif;
+    }
+    main { max-width: 1100px; margin: auto; padding: 28px 20px; }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    .muted { color: #64748b; font-size: 14px; line-height: 1.7; }
+    .tabs {
+      display: flex; gap: 8px; margin-top: 24px;
+      border-bottom: 2px solid #e2e8f0; padding-bottom: 10px;
+    }
+    button, input, select { font: inherit; }
+    .tab {
+      padding: 12px 24px; border: 0; border-radius: 9px;
+      cursor: pointer; background: #e2e8f0; color: #475569;
+      font-weight: 700;
+    }
+    .tab[aria-selected="true"] { background: #1d4ed8; color: white; }
+    button:focus-visible, a:focus-visible {
+      outline: 3px solid #60a5fa; outline-offset: 3px;
+    }
+    .filters {
+      display: grid; grid-template-columns: 1fr 2fr 1fr;
+      gap: 16px; margin: 20px 0; padding: 20px;
+      background: white; border: 1px solid #e2e8f0; border-radius: 12px;
+    }
+    label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+    input, select {
+      width: 100%; padding: 12px; border: 1px solid #cbd5e1;
+      border-radius: 8px; color: #1e293b; background: white;
+    }
+    .summary { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    #reset {
+      border: 1px solid #cbd5e1; border-radius: 6px;
+      padding: 6px 12px; background: white; cursor: pointer;
+    }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+    .card {
+      display: flex; flex-direction: column; background: white;
+      padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;
+      box-shadow: 0 2px 5px #00000008;
+    }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge { font-size: 12px; padding: 4px 8px; border-radius: 5px; }
+    .sale { color: #b91c1c; background: #fee2e2; }
+    .rent { color: #166534; background: #dcfce7; }
+    .source { color: #1d4ed8; background: #dbeafe; }
+    h2 { font-size: 17px; line-height: 1.6; margin: 14px 0 10px; overflow-wrap: anywhere; }
+    .price { color: #dc2626; font-size: 27px; font-weight: 800; margin-bottom: 8px; }
+    .unknown { color: #64748b; font-size: 20px; }
+    .location { color: #64748b; font-size: 14px; margin-bottom: 12px; }
+    details { font-size: 13px; color: #64748b; margin-bottom: 16px; }
+    summary { cursor: pointer; }
+    .evidence { overflow-wrap: anywhere; line-height: 1.7; }
+    .link {
+      display: block; margin-top: auto; padding: 11px; text-align: center;
+      color: #334155; text-decoration: none; background: #f8fafc;
+      border: 1px solid #e2e8f0; border-radius: 7px;
+    }
+    .link:hover { background: #eff6ff; color: #1d4ed8; }
+    .empty { padding: 30px; text-align: center; color: #64748b; }
+    .error { color: #b91c1c; }
+    footer { margin-top: 28px; }
+    @media (max-width: 640px) {
+      main { padding: 20px 14px; }
+      h1 { font-size: 23px; }
+      .filters, .grid { grid-template-columns: 1fr; }
+      .tab { flex: 1; padding: 12px; }
+    }
+  </style>
 </head>
-<body class="bg-gray-100 p-4 md:p-8 font-sans">
+<body>
+  <main>
+    <h1>🏠 房屋資訊聚合器</h1>
+    <div class="muted">售屋與租屋分開找｜目前資料來源：PTT</div>
+    <div id="updated" class="muted">資料更新時間：載入中…</div>
 
-    <div class="max-w-4xl mx-auto">
-        <h1 class="text-3xl font-bold text-gray-800 mb-2">🏠 全台房屋聚合器 (進階版)</h1>
-        <p class="text-gray-500 mb-6">自動彙整各大房屋網最新物件</p>
-
-        <!-- 【升級 B：搜尋框】 -->
-        <div class="mb-8 relative">
-            <input type="text" id="search-input" placeholder="輸入關鍵字搜尋 (例如: 台北、大安、電梯)..." 
-                   class="w-full p-4 pl-4 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-lg">
-        </div>
-
-        <div id="house-list" class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <p class="text-gray-500">資料載入中...</p>
-        </div>
+    <div class="tabs" role="tablist" aria-label="房屋類型">
+      <button type="button" id="tab-sale" class="tab" role="tab"
+        aria-selected="true" aria-controls="panel" tabindex="0"
+        data-type="sale">售屋</button>
+      <button type="button" id="tab-rent" class="tab" role="tab"
+        aria-selected="false" aria-controls="panel" tabindex="-1"
+        data-type="rent">租屋</button>
     </div>
 
-    <script>
-        let allHouses = []; // 準備一個大箱子，用來記住所有抓到的房屋
+    <section id="panel" role="tabpanel" aria-labelledby="tab-sale" tabindex="0">
+      <div class="filters">
+        <div>
+          <label for="city">縣市</label>
+          <select id="city"><option value="">全部縣市</option></select>
+        </div>
+        <div>
+          <label for="search">關鍵字</label>
+          <input id="search" type="search" placeholder="例如：大安、車位、電梯">
+        </div>
+        <div>
+          <label for="sort">排序</label>
+          <select id="sort">
+            <option value="default">預設順序</option>
+            <option value="low">價格低到高</option>
+            <option value="high">價格高到低</option>
+          </select>
+        </div>
+      </div>
 
-        // 負責把資料畫成卡片的函數 (因為搜尋時要一直重新畫，所以包裝成函數)
-        function renderHouses(housesToRender) {
-            const houseList = document.getElementById('house-list');
-            houseList.innerHTML = ''; 
+      <div class="summary">
+        <span id="count" class="muted" aria-live="polite">載入中…</span>
+        <button id="reset" type="button">重設篩選</button>
+      </div>
+      <div id="status" class="empty" role="status">正在讀取資料…</div>
+      <div id="list" class="grid"></div>
+    </section>
 
-            if (housesToRender.length === 0) {
-                houseList.innerHTML = '<p class="text-gray-500 col-span-2 text-center py-8 text-lg">找不到符合的房屋 😢</p>';
-                return;
-            }
+    <footer class="muted">
+      價格由文章的明確價格欄位自動擷取，可能有解析誤差；
+      車位、管理費及其他費用是否包含，請查看原文確認。<br>
+      無法可靠辨識時不猜價格。物件是否仍可交易，請向刊登者確認。<br>
+      更新時間是資料擷取時間，不是文章刊登時間；目前未整合其他房仲平台。
+    </footer>
+  </main>
 
-            housesToRender.forEach(house => {
-                const card = `
-                    <div class="bg-white rounded-lg shadow-md p-5 border border-gray-200 hover:shadow-lg transition-shadow">
-                        <div class="flex justify-between items-start mb-2">
-                            <span class="px-2 py-1 bg-blue-100 text-blue-800 text-xs font-bold rounded">${house.source}</span>
-                            <span class="text-xl font-bold text-red-500">${house.price}</span>
-                        </div>
-                        <h3 class="text-lg font-bold text-gray-800 mb-2">${house.title}</h3>
-                        <p class="text-gray-600 text-sm mb-4">📍 ${house.location}</p>
-                        <a href="${house.url}" target="_blank" class="block w-full text-center py-2 bg-gray-50 hover:bg-gray-100 text-gray-700 font-medium rounded border transition-colors">
-                            前往查看
-                        </a>
-                    </div>
-                `;
-                houseList.innerHTML += card; 
-            });
+  <script>
+    const tabs = [...document.querySelectorAll('[role="tab"]')];
+    const panel = document.getElementById("panel");
+    const city = document.getElementById("city");
+    const search = document.getElementById("search");
+    const sort = document.getElementById("sort");
+    const count = document.getElementById("count");
+    const list = document.getElementById("list");
+    const status = document.getElementById("status");
+    const updated = document.getElementById("updated");
+
+    let houses = [];
+    let activeType = "sale";
+    let loaded = false;
+
+    function node(tag, className, text) {
+      const el = document.createElement(tag);
+      el.className = className;
+      el.textContent = String(text ?? "");
+      return el;
+    }
+
+    function normalize(text) {
+      return String(text ?? "").replaceAll("台", "臺").toLowerCase();
+    }
+
+    function hasPrice(house) {
+      return typeof house.price_value === "number" &&
+        Number.isFinite(house.price_value);
+    }
+
+    function rebuildCities() {
+      const cities = [...new Set(
+        houses.filter(h => h.type === activeType).map(h => h.city)
+      )].sort((a, b) => a.localeCompare(b, "zh-Hant"));
+
+      city.replaceChildren(new Option("全部縣市", ""));
+      cities.forEach(value => city.add(new Option(value, value)));
+    }
+
+    function activateTab(tab, focus = false) {
+      activeType = tab.dataset.type;
+      tabs.forEach(button => {
+        const selected = button === tab;
+        button.setAttribute("aria-selected", String(selected));
+        button.tabIndex = selected ? 0 : -1;
+      });
+      panel.setAttribute("aria-labelledby", tab.id);
+
+      // 切換類型時清空條件，避免售屋條件讓租屋頁看似沒有資料。
+      search.value = "";
+      sort.value = "default";
+      rebuildCities();
+      render();
+      if (focus) tab.focus();
+    }
+
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => activateTab(tab));
+      tab.addEventListener("keydown", event => {
+        let target;
+        if (event.key === "ArrowRight") target = (index + 1) % tabs.length;
+        if (event.key === "ArrowLeft") target = (index - 1 + tabs.length) % tabs.length;
+        if (event.key === "Home") target = 0;
+        if (event.key === "End") target = tabs.length - 1;
+        if (target !== undefined) {
+          event.preventDefault();
+          activateTab(tabs[target], true);
+        }
+      });
+    });
+
+    function render() {
+      if (!loaded) return;
+      const keyword = normalize(search.value.trim());
+      const result = houses.filter(h =>
+        h.type === activeType &&
+        (!city.value || h.city === city.value) &&
+        normalize([h.title, h.location, h.city].join(" ")).includes(keyword)
+      );
+
+      if (sort.value !== "default") {
+        result.sort((a, b) => {
+          // 沒有可辨識價格的物件固定放最後。
+          if (!hasPrice(a) && !hasPrice(b)) return 0;
+          if (!hasPrice(a)) return 1;
+          if (!hasPrice(b)) return -1;
+          return sort.value === "low"
+            ? a.price_value - b.price_value
+            : b.price_value - a.price_value;
+        });
+      }
+
+      const known = result.filter(hasPrice).length;
+      count.textContent =
+        `${activeType === "sale" ? "售屋" : "租屋"} ${result.length} 筆｜` +
+        `${known} 筆已辨識價格`;
+
+      list.replaceChildren();
+      status.hidden = result.length > 0;
+      status.className = "empty";
+      status.textContent = "沒有符合條件的資料，請調整縣市或關鍵字。";
+
+      result.forEach(h => {
+        const card = node("article", "card", "");
+        const badges = node("div", "badges", "");
+        badges.append(
+          node("span", `badge ${h.type}`, h.type === "sale" ? "售屋" : "租屋"),
+          node("span", "badge source", h.source)
+        );
+        card.append(
+          badges,
+          node("h2", "", h.title),
+          node("div", hasPrice(h) ? "price" : "price unknown",
+            hasPrice(h) ? h.price : "價格未能辨識"),
+          node("div", "location", `📍 ${h.location}`)
+        );
+
+        if (h.price_evidence) {
+          const details = node("details", "", "");
+          details.append(
+            node("summary", "", "查看價格擷取依據"),
+            node("p", "evidence", h.price_evidence)
+          );
+          card.append(details);
         }
 
-        // 1. 去抓取 houses.json 的資料
-        fetch('houses.json')
-            .then(response => response.json())
-            .then(houses => {
-                allHouses = houses; // 把資料存進大箱子
-                renderHouses(allHouses); // 第一次載入，顯示全部房屋
-            })
-            .catch(error => {
-                document.getElementById('house-list').innerHTML = '<p class="text-red-500">讀取資料失敗 😢</p>';
-            });
+        try {
+          const url = new URL(h.url);
+          if (url.protocol === "https:" && url.hostname === "www.ptt.cc") {
+            const link = node("a", "link", "查看原始文章");
+            link.href = url.href;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            card.append(link);
+          }
+        } catch (_) {}
+        list.append(card);
+      });
+    }
 
-        // 2. 【升級 B：監聽搜尋框的打字動作】
-        document.getElementById('search-input').addEventListener('input', function(e) {
-            const keyword = e.target.value.toLowerCase(); // 取得你打的字
-            
-            // 過濾資料：只要標題或地點包含關鍵字，就留下來
-            const filteredHouses = allHouses.filter(house => {
-                return house.title.toLowerCase().includes(keyword) || 
-                       house.location.toLowerCase().includes(keyword);
-            });
-            
-            renderHouses(filteredHouses); // 重新畫出過濾後的卡片
+    [city, sort].forEach(el => el.addEventListener("change", render));
+    search.addEventListener("input", render);
+    document.getElementById("reset").addEventListener("click", () => {
+      city.value = "";
+      search.value = "";
+      sort.value = "default";
+      render();
+    });
+
+    async function load() {
+      try {
+        const response = await fetch(`houses.json?t=${Date.now()}`, {
+          cache: "no-store"
         });
-    </script>
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (!Array.isArray(data)) throw new Error("資料格式必須是陣列");
+        if (data.some(h => !h || !["sale", "rent"].includes(h.type))) {
+          throw new Error("資料仍是舊版，請先執行新版 scraper.py");
+        }
+
+        houses = data.map(h => ({
+          ...h,
+          city: h.city || "地點未提供",
+          location: h.location || "地點未提供"
+        }));
+
+        tabs.forEach(tab => {
+          const total = houses.filter(h => h.type === tab.dataset.type).length;
+          tab.textContent =
+            `${tab.dataset.type === "sale" ? "售屋" : "租屋"}（${total}）`;
+        });
+
+        const times = houses.map(h => Date.parse(h.updated_at)).filter(Number.isFinite);
+        updated.textContent = times.length
+          ? "資料更新時間：" + new Intl.DateTimeFormat("zh-TW", {
+              timeZone: "Asia/Taipei",
+              year: "numeric", month: "2-digit", day: "2-digit",
+              hour: "2-digit", minute: "2-digit", second: "2-digit",
+              hour12: false
+            }).format(new Date(Math.max(...times))) + "（台灣時間）"
+          : "資料更新時間：未提供";
+
+        loaded = true;
+        rebuildCities();
+        render();
+
+        if (houses.length && !houses.some(h =>
+          Object.prototype.hasOwnProperty.call(h, "price_value")
+        )) {
+          updated.textContent += "｜價格資料仍是舊版，請執行新版爬蟲";
+        }
+      } catch (error) {
+        status.hidden = false;
+        status.className = "empty error";
+        status.textContent = `載入失敗：${error.message}`;
+        count.textContent = "資料未載入";
+        updated.textContent = "資料更新時間：無法取得";
+      }
+    }
+    load();
+  </script>
 </body>
 </html>
